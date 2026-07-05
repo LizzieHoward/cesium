@@ -555,6 +555,32 @@ describe(
       await Cesium3DTilesTester.waitForTilesLoaded(scene, tileset);
     });
 
+    it("raises tileFailed for runtime errors during ready tile update", async function () {
+      viewRootOnly();
+      const tileset = await Cesium3DTilesTester.loadTileset(scene, tilesetUrl);
+      const root = tileset.root;
+      const model = root.content._model;
+      const error = new RuntimeError("model update failed after ready");
+      const failedSpy = jasmine.createSpy("listenerSpy");
+
+      tileset.tileFailed.addEventListener(failedSpy);
+      spyOn(model, "update").and.callFake(function () {
+        throw error;
+      });
+
+      expect(function () {
+        scene.renderForSpecs();
+      }).not.toThrow();
+
+      expect(root.contentFailed).toBeTrue();
+      expect(failedSpy).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          url: root._contentResource.url,
+          message: "model update failed after ready",
+        }),
+      );
+    });
+
     it("renders tileset", async function () {
       const tileset = await Cesium3DTilesTester.loadTileset(scene, tilesetUrl);
       const statistics = tileset._statistics;
